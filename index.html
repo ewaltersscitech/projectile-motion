@@ -1,0 +1,1942 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Projectile Motion Decomposer</title>
+<meta name="description" content="An interactive tool for Advanced Physics XI students to internalize the independence of horizontal and vertical motion." />
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --x-color:#E85D2F;       /* coral — horizontal component */
+    --y-color:#0F8C7F;       /* teal — vertical component */
+    --ink:#1A2433;
+    --ink-soft:#5C6B7F;
+    --paper:#FAF7F0;
+    --paper-line:rgba(26,36,51,.06);
+    --card:#FFFFFF;
+    --accent:#2C3E50;
+  }
+  html,body{ font-family:'Nunito',system-ui,sans-serif; color:var(--ink); }
+  body{
+    background-color:var(--paper);
+    background-image:
+      linear-gradient(var(--paper-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--paper-line) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .ink{ color:var(--ink); }
+  .ink-soft{ color:var(--ink-soft); }
+  .x-fg{ color:var(--x-color); }
+  .y-fg{ color:var(--y-color); }
+  .x-bg{ background-color:var(--x-color); }
+  .y-bg{ background-color:var(--y-color); }
+
+  /* Focus indicators (accessibility) */
+  :focus-visible{
+    outline:3px solid var(--accent);
+    outline-offset:2px;
+    border-radius:6px;
+  }
+  /* Programmatic focus on phase-change headings should not show an outline */
+  h1:focus, h2:focus { outline: none; }
+
+  /* Card */
+  .card{
+    background:var(--card);
+    border:1px solid rgba(26,36,51,.08);
+    box-shadow: 0 1px 0 rgba(26,36,51,.04), 0 8px 24px -12px rgba(26,36,51,.15);
+    border-radius:18px;
+  }
+
+  /* Button */
+  .btn{
+    display:inline-flex; align-items:center; gap:.5rem;
+    padding:.75rem 1.25rem;
+    border-radius:12px;
+    font-weight:800;
+    transition: transform .12s ease, box-shadow .12s ease, background .12s ease;
+  }
+  .btn-primary{
+    background:var(--accent); color:#fff;
+    box-shadow: 0 4px 0 #1a2a38;
+  }
+  .btn-primary:hover{ transform:translateY(-1px); box-shadow:0 5px 0 #1a2a38; }
+  .btn-primary:active{ transform:translateY(2px); box-shadow:0 2px 0 #1a2a38; }
+  .btn-ghost{
+    background:transparent; color:var(--ink);
+    border:1.5px solid rgba(26,36,51,.18);
+  }
+  .btn-ghost:hover{ background:rgba(26,36,51,.04); }
+
+  /* Progress dots */
+  .step-dot{
+    width:34px; height:34px; border-radius:999px;
+    display:grid; place-items:center;
+    font-weight:800; font-size:.85rem;
+    background:#fff; color:var(--ink-soft);
+    border:2px solid rgba(26,36,51,.14);
+    transition: all .25s ease;
+  }
+  .step-dot.active{ background:var(--accent); color:#fff; border-color:var(--accent); transform:scale(1.05);}
+  .step-dot.done{ background:var(--y-color); color:#fff; border-color:var(--y-color);}
+  .step-line{ height:2px; background:rgba(26,36,51,.14); flex:1; min-width:18px; }
+  .step-line.done{ background:var(--y-color); }
+
+  /* Notice strip */
+  .notice{
+    background: linear-gradient(180deg, #FFF5E6 0%, #FFEFD6 100%);
+    border:1px solid #F2C892;
+    color:#7A4C12;
+    border-radius:14px;
+  }
+
+  /* Scrubber */
+  input[type="range"].scrub{
+    -webkit-appearance:none; appearance:none; width:100%; height:6px;
+    background:rgba(26,36,51,.12); border-radius:999px; outline:none;
+  }
+  input[type="range"].scrub::-webkit-slider-thumb{
+    -webkit-appearance:none; appearance:none;
+    width:18px; height:18px; border-radius:50%;
+    background:var(--accent); cursor:pointer; border:3px solid #fff;
+    box-shadow: 0 2px 6px rgba(26,36,51,.25);
+  }
+  input[type="range"].scrub::-moz-range-thumb{
+    width:18px; height:18px; border-radius:50%;
+    background:var(--accent); cursor:pointer; border:3px solid #fff;
+  }
+
+  /* Overlay toggle (custom checkbox) */
+  .overlay-toggle{
+    display:flex; align-items:center; gap:.7rem;
+    padding:.6rem .7rem; border-radius:12px;
+    border:1.5px solid rgba(26,36,51,.1); cursor:pointer;
+    transition:background .15s, border-color .15s;
+    user-select:none;
+  }
+  .overlay-toggle:hover{ background:rgba(26,36,51,.035); }
+  .overlay-toggle:has(input:checked){
+    background:rgba(26,36,51,.04);
+    border-color:rgba(26,36,51,.22);
+  }
+  .overlay-toggle:focus-within{ outline:3px solid var(--accent); outline-offset:2px; }
+  .toggle-pill{
+    width:34px; height:20px; border-radius:999px;
+    background:rgba(26,36,51,.18); position:relative; flex-shrink:0;
+    transition:background .15s;
+  }
+  .toggle-pill::after{
+    content:''; position:absolute; left:2px; top:2px;
+    width:16px; height:16px; border-radius:50%;
+    background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2);
+    transition:transform .15s;
+  }
+  .overlay-toggle input:checked + .toggle-pill{ background:var(--accent); }
+  .overlay-toggle input:checked + .toggle-pill::after{ transform:translateX(14px); }
+  .toggle-key{
+    font-family:ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size:.7rem; padding:.15rem .4rem;
+    background:#fff; border:1px solid rgba(26,36,51,.12);
+    border-radius:6px; color:var(--ink-soft);
+  }
+
+  /* Phase 2 reveal animations */
+  @keyframes reveal-pop {
+    0%   { opacity:0; transform:scale(0.4); }
+    60%  { opacity:1; transform:scale(1.15); }
+    100% { opacity:1; transform:scale(1); }
+  }
+  @keyframes reveal-fade {
+    from { opacity:0; }
+    to   { opacity:1; }
+  }
+  .anim-pop  { animation: reveal-pop .55s cubic-bezier(.2,1.3,.4,1) both; transform-box:fill-box; transform-origin:center; }
+  .anim-fade { animation: reveal-fade .4s ease-out both; }
+  .cursor-cross{ cursor:crosshair; }
+
+  /* Phase 3 textareas */
+  textarea.explain-area{
+    width:100%;
+    min-height:110px;
+    padding:.85rem 1rem;
+    border-radius:12px;
+    border:1.5px solid rgba(26,36,51,.14);
+    background:#FFFEFA;
+    font-family:'Nunito', system-ui, sans-serif;
+    font-size:1rem;
+    line-height:1.55;
+    color:var(--ink);
+    resize:vertical;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  textarea.explain-area:focus{
+    outline:none;
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px rgba(44,62,80,.18);
+  }
+  textarea.explain-area::placeholder{ color:rgba(26,36,51,.35); }
+
+  .accent-bar{
+    width:6px; border-radius:6px; align-self:stretch;
+    flex-shrink:0;
+  }
+
+  /* Phase 4 stroboscopic reveal animations */
+  @keyframes arc-draw      { to { stroke-dashoffset: 0; } }
+  @keyframes strobe-pop    { 0%{ opacity:0; transform:scale(0); } 60%{ opacity:1; transform:scale(1.25); } 100%{ opacity:1; transform:scale(1); } }
+  @keyframes baseline-fade { from { opacity:0; } to { opacity:.85; } }
+  @keyframes callout-rise  { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+  .strobe-arc{
+    fill:none; stroke:#FFE066; stroke-width:7; stroke-linecap:round; stroke-linejoin:round;
+    stroke-dasharray:100 100; stroke-dashoffset:100;
+    animation: arc-draw 1.0s ease-out 0.1s forwards;
+    filter: drop-shadow(0 0 6px rgba(255,224,102,.5));
+  }
+  .strobe-dot{
+    transform-box:fill-box; transform-origin:center;
+    animation: strobe-pop .45s cubic-bezier(.2,1.4,.4,1) both;
+  }
+  .strobe-baseline{
+    opacity:0; animation: baseline-fade .5s ease-out forwards;
+  }
+  .callout-card{
+    opacity:0; animation: callout-rise .5s cubic-bezier(.2,1.1,.4,1) forwards;
+  }
+
+  @keyframes welcome-rise { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+  .welcome-rise{ animation: welcome-rise .6s cubic-bezier(.2,1.1,.4,1) both; }
+
+  /* Reduced motion */
+  @media (prefers-reduced-motion: reduce){
+    *{ transition:none !important; animation:none !important; }
+  }
+
+  /* Print: optimize the exit ticket for paper / PDF */
+  @media print{
+    .no-print{ display:none !important; }
+    body{
+      background:#fff !important;
+      background-image:none !important;
+      color:#000;
+      font-size:11pt;
+    }
+    .card{
+      box-shadow:none !important;
+      border:1px solid #ddd !important;
+      page-break-inside:avoid;
+    }
+    .page-break{ page-break-before:always; }
+    /* Convert textareas to writeable lined boxes when printed empty */
+    textarea.print-lined{
+      width:100% !important;
+      min-height:80px !important;
+      border:none !important;
+      border-bottom:1px solid #000 !important;
+      border-radius:0 !important;
+      padding:0 !important;
+      background:
+        repeating-linear-gradient(to bottom, transparent 0, transparent 27px, #999 27px, #999 28px) !important;
+      box-shadow:none !important;
+      resize:none !important;
+      color:#000 !important;
+      font-size:11pt;
+      line-height:28px !important;
+    }
+    h1, h2, h3{ color:#000 !important; }
+    .print-only{ display:block !important; }
+    @page{ margin: 0.6in 0.7in; }
+  }
+  .print-only{ display:none; }
+
+  /* Viewport gate */
+  .gate{ display:none; }
+  @media (max-width: 1023px){
+    .gate{ display:flex; }
+    .app-shell{ display:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<!-- =================== VIEWPORT GATE (< 1024px) =================== -->
+<div class="gate min-h-screen items-center justify-center p-8">
+  <div class="card p-8 max-w-md text-center">
+    <div class="text-5xl mb-3" aria-hidden="true">🏀</div>
+    <h1 class="text-2xl font-extrabold mb-2">Open on a larger screen</h1>
+    <p class="ink-soft">This tool is designed for a desktop or laptop browser. Please open it on a screen at least 1024px wide for the best experience.</p>
+  </div>
+</div>
+
+<!-- =================== APP SHELL =================== -->
+<div class="app-shell min-h-screen flex flex-col">
+
+  <!-- HEADER -->
+  <header class="no-print sticky top-0 z-30 backdrop-blur bg-[rgba(250,247,240,.85)] border-b border-[rgba(26,36,51,.08)]">
+    <div class="max-w-7xl mx-auto px-6 py-3 flex items-center gap-6">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl grid place-items-center text-white font-black text-lg" style="background:linear-gradient(135deg,var(--x-color),var(--y-color))">↗</div>
+        <div class="leading-tight">
+          <div class="font-extrabold tracking-tight">Motion Decomposer</div>
+          <div class="text-xs ink-soft">Advanced Physics XI · Optional Review</div>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div id="progressBar" class="flex-1 flex items-center justify-center gap-1.5" aria-label="Progress">
+        <!-- populated by JS -->
+      </div>
+
+      <!-- Right cluster -->
+      <div class="flex items-center gap-2">
+        <span id="teacherBadge" class="hidden text-xs font-bold px-2.5 py-1 rounded-full" style="background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;">TEACHER MODE</span>
+        <button id="muteBtn" class="w-10 h-10 grid place-items-center rounded-xl border border-[rgba(26,36,51,.14)] bg-white hover:bg-[rgba(26,36,51,.04)]" aria-label="Toggle sound" aria-pressed="false">
+          <span id="muteIcon" aria-hidden="true">🔊</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ARIA live region for phase transitions -->
+  <div id="liveRegion" class="sr-only" aria-live="polite"></div>
+
+  <!-- MAIN -->
+  <main id="main" class="flex-1 max-w-7xl w-full mx-auto px-6 py-8">
+    <!-- Phase content injected here -->
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="no-print max-w-7xl w-full mx-auto px-6 py-6 text-sm ink-soft">
+    <p>This tool does not save your progress, collect data, or require an account. Refreshing this tab will reset everything.</p>
+  </footer>
+</div>
+
+<!-- =================== APP LOGIC =================== -->
+<script>
+(() => {
+  // -------- KINEMATIC CONFIG (Section 10.2) --------
+  // Calibrated by tracking the ball through the actual video and least-squares fitting
+  // a parabola to 10 measured positions. Residuals: 20px x-RMS, 9px y-RMS (< ball radius).
+  //
+  // Image-space values drive the overlay so the ghosts stay glued to the ball.
+  // Real-world values are educational approximations: the perspective distortion
+  // (ball moving away from camera toward the hoop) makes apparent gravity in image
+  // space ≈ 5600 px/s², which does NOT equal pxPerMeter × 9.8 at the player's depth.
+  const KIN = {
+    // --- Video asset ---
+    videoSrc:   'theswish.mp4',
+    videoW:     1920,
+    videoH:     1080,
+    tLaunch:    9.27,    // s in video — moment of release
+    tEnd:       9.83,    // s in video — ball at the rim
+    get tFlight(){ return this.tEnd - this.tLaunch; },   // 0.56 s
+
+    // --- Image-space kinematics (px, px/s, px/s²)  [FITTED] ---
+    // x(t)  = launchPx.x + vxPx * t
+    // y(t)  = launchPx.y - vyPx * t + 0.5 * gPx * t²   (image y grows downward)
+    launchPx:   { x: 724, y: 302 },
+    vxPx:       1163,
+    vyPx:       1694,
+    gPx:        5631,
+
+    // --- Real-world physics (educational approximations) ---
+    pxPerMeter: 220,     // rough — based on player height at their depth
+    v0x:        5.3,     // m/s
+    v0y:        7.7,     // m/s
+    g:          9.8,     // m/s²
+
+    // --- Scene reference points ---
+    hoopPx:     { x: 1340, y: 290 },
+    floorPx:    920,
+  };
+
+  // -------- STATE (in-memory only — never persisted) --------
+  const state = {
+    phase: 0,            // 0 welcome, 1 observe, 2 predict, 3 explain, 4 reveal, 5 exit, 6 sandbox
+    muted: false,
+    teacher: new URLSearchParams(location.search).get('mode') === 'teacher',
+    toggles: {           // visual overlay toggles for phase 1
+      xGhost: false,
+      yGhost: false,
+      trail:  false,
+      grid:   false,
+    },
+    predict: {           // phase 2 prediction state
+      idx: 0,                // current checkpoint index
+      step: 'awaiting',      // 'awaiting' | 'placed' | 'revealing' | 'revealed'
+      click:  null,          // {x, y} in video coords
+      actual: null,          // {x, y} in video coords
+      log: [],               // [{idx, click, actual, dxPx, dyPx, dxM, dyM}] — for exit ticket
+    },
+    explain: {           // phase 3 free-text reflections (in-memory only)
+      horizontal:  '',
+      vertical:    '',
+      predictions: '',
+      bigIdea:     '',
+    },
+    reveal: {            // phase 4 stroboscopic reveal state
+      step: 'awaiting',  // 'awaiting' | 'animating' | 'complete'
+    },
+    exit: {              // phase 5 synthesis question responses (in-memory only)
+      q1: '', q2: '', q3: '', q4: '', q5: '', q6: '',
+    },
+  };
+
+  // -------- EXIT TICKET SYNTHESIS QUESTIONS --------
+  const EXIT_QUESTIONS = [
+    {
+      id: 'q1',
+      title: 'Side-by-side',
+      body:  'A ball is thrown horizontally from a cliff. At the very same instant, an identical ball is dropped straight down from the same height. Which ball hits the ground first? Explain in one or two sentences.',
+    },
+    {
+      id: 'q2',
+      title: 'At the apex',
+      body:  'At the very top of the basketball\'s flight (the apex), what is the ball\'s <strong>vertical</strong> velocity? What is its <strong>horizontal</strong> velocity? Give a short answer for each.',
+    },
+    {
+      id: 'q3',
+      title: 'Mid-air dunk',
+      body:  'A player leaps to make a slam dunk. Once they are in the air, is their horizontal velocity changing? Why or why not?',
+    },
+    {
+      id: 'q4',
+      title: 'Steep vs flat',
+      body:  'Two basketballs are launched at the same initial speed but at different angles — one steeper, one flatter. Which one spends more time in the air? Explain.',
+    },
+    {
+      id: 'q5',
+      title: 'Doubling vₓ',
+      body:  'Imagine you doubled the player\'s initial horizontal velocity in this video (keeping the vertical velocity the same). How would the time in the air change? How would the horizontal distance traveled change?',
+    },
+    {
+      id: 'q6',
+      title: 'Independence, defined',
+      body:  'In one sentence, explain what it means for the horizontal and vertical motions of a projectile to be "independent."',
+    },
+  ];
+
+  // -------- PREDICTION CHECKPOINTS (Section 10.3) --------
+  const CHECKPOINTS = [
+    {
+      pauseAt:    9.32,
+      targetTime: 9.55,
+      futureSec:  0.23,
+      headline:   'Where will the ball be at the apex?',
+      prompt:     'Click on the video where you think the ball will be at the highest point of its arc — about 0.23 seconds from now.',
+    },
+    {
+      pauseAt:    9.62,
+      targetTime: 9.83,
+      futureSec:  0.21,
+      headline:   'Where will the ball be at the hoop?',
+      prompt:     'The ball is past the apex now. Click where you think it will be when it reaches the hoop — about 0.21 seconds from now.',
+    },
+  ];
+
+  const PHASES = [
+    { key:'welcome',  label:'Start' },
+    { key:'observe',  label:'Observe' },
+    { key:'predict',  label:'Predict' },
+    { key:'explain',  label:'Explain' },
+    { key:'reveal',   label:'Reveal'  },
+    { key:'exit',     label:'Exit Ticket' },
+  ];
+
+  // -------- DOM HELPERS --------
+  const $ = (sel) => document.querySelector(sel);
+  const main = $('#main');
+  const live = $('#liveRegion');
+
+  // -------- SOUND (WebAudio, lazy-init on first user gesture) --------
+  const SOUND = {
+    ctx: null,
+    ensure(){
+      if (this.ctx) return this.ctx;
+      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); }
+      catch(e){ this.ctx = null; }
+      return this.ctx;
+    },
+    // Soft "whoosh" — band of filtered noise, brief
+    whoosh(){
+      if (state.muted) return;
+      const ctx = this.ensure(); if (!ctx) return;
+      const dur = 0.45;
+      const buf = ctx.createBuffer(1, ctx.sampleRate * dur, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random()*2 - 1) * 0.35;
+      const src = ctx.createBufferSource(); src.buffer = buf;
+      const filt = ctx.createBiquadFilter(); filt.type = 'bandpass'; filt.frequency.value = 1400; filt.Q.value = 0.9;
+      const gain = ctx.createGain();
+      const now = ctx.currentTime;
+      gain.gain.setValueAtTime(0, now);
+      gain.gain.linearRampToValueAtTime(0.12, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(filt).connect(gain).connect(ctx.destination);
+      src.start(now); src.stop(now + dur);
+    },
+    // Gentle chime for the reveal — two notes
+    chime(){
+      if (state.muted) return;
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime;
+      const notes = [[523.25, 0.0], [783.99, 0.18]]; // C5, G5
+      notes.forEach(([freq, t]) => {
+        const osc = ctx.createOscillator(); osc.type = 'sine'; osc.frequency.value = freq;
+        const gain = ctx.createGain();
+        gain.gain.setValueAtTime(0, now + t);
+        gain.gain.linearRampToValueAtTime(0.10, now + t + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + t + 0.7);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(now + t); osc.stop(now + t + 0.75);
+      });
+    },
+    // Subtle click for placing a prediction
+    click(){
+      if (state.muted) return;
+      const ctx = this.ensure(); if (!ctx) return;
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator(); osc.type = 'triangle'; osc.frequency.value = 880;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(0.10, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now); osc.stop(now + 0.1);
+    },
+  };
+
+  // Apply the global mute state to the current video element (if any)
+  function applyMuteToVideo(){
+    const v = document.getElementById('video');
+    if (v) v.muted = state.muted;
+  }
+
+  // -------- PROGRESS BAR --------
+  function renderProgress(){
+    const bar = $('#progressBar');
+    bar.innerHTML = '';
+    PHASES.slice(1).forEach((p, i) => {           // skip "welcome" in the visible bar
+      const idx = i + 1;                          // actual phase index
+      const dot = document.createElement('div');
+      dot.className = 'step-dot';
+      dot.textContent = idx;
+      dot.setAttribute('aria-label', `Phase ${idx}: ${p.label}`);
+      if (state.phase === idx) dot.classList.add('active');
+      if (state.phase >  idx) dot.classList.add('done');
+      bar.appendChild(dot);
+      if (i < PHASES.length - 2){
+        const line = document.createElement('div');
+        line.className = 'step-line' + (state.phase > idx ? ' done' : '');
+        bar.appendChild(line);
+      }
+    });
+  }
+
+  // -------- PHASE ROUTER --------
+  function setPhase(n){
+    state.phase = n;
+    renderProgress();
+    render();
+    live.textContent = `Phase ${n}: ${PHASES[n]?.label || ''}`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    // Move keyboard focus to the first heading of the new phase for screen-reader users
+    requestAnimationFrame(() => {
+      const target = main.querySelector('h1, h2');
+      if (target){
+        target.setAttribute('tabindex', '-1');
+        target.focus({ preventScroll: true });
+      }
+    });
+  }
+
+  // -------- RENDER --------
+  function render(){
+    const phase = PHASES[state.phase].key;
+    if (phase === 'welcome') return renderWelcome();
+    if (phase === 'observe') return renderObserve();
+    if (phase === 'predict') return renderPredict();
+    if (phase === 'explain') return renderExplain();
+    if (phase === 'reveal')  return renderReveal();
+    if (phase === 'exit')    return renderExit();
+  }
+
+  // ---- WELCOME ----
+  function renderWelcome(){
+    main.innerHTML = `
+      <section class="card p-10 max-w-3xl mx-auto welcome-rise">
+        <div class="text-xs font-bold tracking-widest ink-soft mb-2">PROJECTILE MOTION · CONCEPTUAL TOOL</div>
+        <h1 class="text-4xl font-extrabold leading-tight mb-3">
+          See the <span class="x-fg">horizontal</span> and <span class="y-fg">vertical</span> motion of a basketball — independently.
+        </h1>
+        <p class="text-lg ink-soft mb-6">
+          You'll watch a 15-second shot, predict where the ball will be, and explain what you see. About <strong>10–15 minutes</strong>.
+        </p>
+
+        <ol class="grid grid-cols-2 gap-3 mb-6">
+          <li class="flex items-center gap-3 p-3 rounded-xl border border-[rgba(26,36,51,.08)]"><span class="w-7 h-7 grid place-items-center rounded-full font-bold text-white" style="background:var(--accent)">1</span><div><div class="font-bold">Observe</div><div class="text-sm ink-soft">Watch the shot and its components</div></div></li>
+          <li class="flex items-center gap-3 p-3 rounded-xl border border-[rgba(26,36,51,.08)]"><span class="w-7 h-7 grid place-items-center rounded-full font-bold text-white" style="background:var(--accent)">2</span><div><div class="font-bold">Predict</div><div class="text-sm ink-soft">Click where the ball will be</div></div></li>
+          <li class="flex items-center gap-3 p-3 rounded-xl border border-[rgba(26,36,51,.08)]"><span class="w-7 h-7 grid place-items-center rounded-full font-bold text-white" style="background:var(--accent)">3</span><div><div class="font-bold">Explain</div><div class="text-sm ink-soft">Put your reasoning in words</div></div></li>
+          <li class="flex items-center gap-3 p-3 rounded-xl border border-[rgba(26,36,51,.08)]"><span class="w-7 h-7 grid place-items-center rounded-full font-bold text-white" style="background:var(--accent)">4</span><div><div class="font-bold">Exit Ticket</div><div class="text-sm ink-soft">Print or save your summary</div></div></li>
+        </ol>
+
+        <div class="notice p-4 mb-6 flex gap-3">
+          <span aria-hidden="true">⚠️</span>
+          <div>
+            <strong>This tool does not save your progress.</strong> Do not refresh or close this tab until you have printed or saved your exit ticket as a PDF.
+          </div>
+        </div>
+
+        <button class="btn btn-primary text-lg" id="beginBtn">Begin →</button>
+      </section>
+    `;
+    $('#beginBtn').addEventListener('click', () => setPhase(1));
+  }
+
+  // ---- SCENE HTML (video + overlay layers, shared across phases) ----
+  function sceneHTML(opts = {}){
+    const cursorCls = opts.crosshair ? 'cursor-cross' : '';
+    return `
+      <div id="sceneWrap" class="relative rounded-xl overflow-hidden bg-black ${cursorCls}" style="aspect-ratio: ${KIN.videoW}/${KIN.videoH};">
+        <video id="video" class="absolute inset-0 w-full h-full block" preload="auto" playsinline aria-label="Basketball shot video">
+          <source src="${KIN.videoSrc}" type="video/mp4">
+        </video>
+        <svg id="overlay" viewBox="0 0 ${KIN.videoW} ${KIN.videoH}" class="absolute inset-0 w-full h-full pointer-events-none" aria-hidden="true">
+          <defs>
+            <filter id="haloFilter" x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="4" result="b"/>
+              <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+            </filter>
+          </defs>
+
+          <g id="gridLayer" style="display:none" stroke="white" stroke-width="1.2" opacity="0.16">
+            ${(()=>{ let s=''; for(let x=0;x<=KIN.videoW;x+=200) s+=`<line x1="${x}" y1="0" x2="${x}" y2="${KIN.videoH}"/>`;
+                             for(let y=0;y<=KIN.videoH;y+=200) s+=`<line x1="0" y1="${y}" x2="${KIN.videoW}" y2="${y}"/>`; return s; })()}
+          </g>
+          <g id="trailLayer" style="display:none" filter="url(#haloFilter)">
+            <path id="trailPath" stroke="#FFE066" stroke-width="6" fill="none"
+                  stroke-linecap="round" stroke-linejoin="round" opacity="0.95"/>
+          </g>
+          <g id="yGhostLayer" style="display:none" filter="url(#haloFilter)">
+            <line id="yProj" stroke="white" stroke-width="2.5" stroke-dasharray="6 8" opacity="0.45"/>
+            <line id="yTrack" style="stroke:var(--y-color)" stroke-width="7" stroke-linecap="round" stroke-dasharray="18 10"/>
+            <circle id="yGhostDot" r="24" style="fill:var(--y-color)" stroke="white" stroke-width="4"/>
+            <text id="yGhostLabel" x="0" y="0" dx="32" dy="8" style="fill:var(--y-color)" font-size="32" font-weight="800" font-family="Nunito" stroke="white" stroke-width="4" paint-order="stroke">y</text>
+          </g>
+          <g id="xGhostLayer" style="display:none" filter="url(#haloFilter)">
+            <line id="xProj" stroke="white" stroke-width="2.5" stroke-dasharray="6 8" opacity="0.45"/>
+            <line id="xTrack" style="stroke:var(--x-color)" stroke-width="7" stroke-linecap="round"/>
+            <circle id="xGhostDot" r="24" style="fill:var(--x-color)" stroke="white" stroke-width="4"/>
+            <text id="xGhostLabel" x="0" y="0" dx="32" dy="10" style="fill:var(--x-color)" font-size="32" font-weight="800" font-family="Nunito" stroke="white" stroke-width="4" paint-order="stroke">x</text>
+          </g>
+
+          <!-- Phase 2 prediction layer -->
+          <g id="predictLayer" filter="url(#haloFilter)">
+            <line id="gapLine" style="display:none" stroke="white" stroke-width="3.5" stroke-dasharray="10 8"/>
+            <g id="predMarker" style="display:none">
+              <circle r="44" fill="rgba(255,255,255,0.14)"/>
+              <circle r="38" fill="none" style="stroke:var(--x-color)" stroke-width="5"/>
+              <line x1="-19" y1="-19" x2="19" y2="19" style="stroke:var(--x-color)" stroke-width="6" stroke-linecap="round"/>
+              <line x1="-19" y1="19"  x2="19" y2="-19" style="stroke:var(--x-color)" stroke-width="6" stroke-linecap="round"/>
+              <text dy="-54" text-anchor="middle" style="fill:var(--x-color)" font-size="22" font-weight="800" font-family="Nunito" stroke="white" stroke-width="3" paint-order="stroke">YOUR GUESS</text>
+            </g>
+            <g id="actualMarker" style="display:none">
+              <circle r="46" fill="rgba(255,255,255,0.14)"/>
+              <circle r="40" fill="none" style="stroke:var(--y-color)" stroke-width="6"/>
+              <text dy="64" text-anchor="middle" style="fill:var(--y-color)" font-size="22" font-weight="800" font-family="Nunito" stroke="white" stroke-width="3" paint-order="stroke">ACTUAL</text>
+            </g>
+            <g id="dxLabelGroup" style="display:none">
+              <rect rx="6" style="fill:var(--x-color)" width="160" height="38"/>
+              <text id="dxLabelText" fill="white" font-weight="800" font-size="22" font-family="Nunito" x="80" y="26" text-anchor="middle">0.0 m</text>
+            </g>
+            <g id="dyLabelGroup" style="display:none">
+              <rect rx="6" style="fill:var(--y-color)" width="160" height="38"/>
+              <text id="dyLabelText" fill="white" font-weight="800" font-size="22" font-family="Nunito" x="80" y="26" text-anchor="middle">0.0 m</text>
+            </g>
+          </g>
+
+          <!-- Phase 4 stroboscopic reveal layer (populated dynamically) -->
+          <g id="stroboLayer" style="display:none"></g>
+
+          <g id="calibLayer" style="display:none">
+            <circle cx="${KIN.launchPx.x}" cy="${KIN.launchPx.y}" r="14" fill="none" stroke="#FFD400" stroke-width="3" stroke-dasharray="4 4"/>
+            <text x="${KIN.launchPx.x+22}" y="${KIN.launchPx.y+5}" fill="#FFD400" font-size="22" font-weight="700">launch</text>
+            <circle cx="${KIN.hoopPx.x}" cy="${KIN.hoopPx.y}" r="14" fill="none" stroke="#FFD400" stroke-width="3" stroke-dasharray="4 4"/>
+            <text x="${KIN.hoopPx.x+22}" y="${KIN.hoopPx.y+5}" fill="#FFD400" font-size="22" font-weight="700">hoop</text>
+            <path id="trajPath" fill="none" stroke="#FFD400" stroke-width="3" stroke-dasharray="6 6" opacity="0.85"/>
+            <circle id="calibDot" r="22" fill="none" stroke="#FFD400" stroke-width="4" opacity="0"/>
+          </g>
+        </svg>
+        <div id="videoMissing" class="hidden absolute inset-0 grid place-items-center text-white text-center p-6">
+          <div>
+            <div class="text-5xl mb-3">🏀</div>
+            <p class="font-bold mb-1">Couldn't load <code>${KIN.videoSrc}</code></p>
+            <p class="text-sm opacity-80">Make sure <code>${KIN.videoSrc}</code> is in the same folder as <code>index.html</code>.</p>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  // ---- OBSERVE ----
+  function renderObserve(){
+    main.innerHTML = `
+      <section class="grid grid-cols-12 gap-6">
+        <div class="col-span-12 lg:col-span-9">
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-3 px-2">
+              <div>
+                <div class="text-xs font-bold tracking-widest ink-soft">PHASE 1</div>
+                <h2 class="text-2xl font-extrabold">Observe the shot</h2>
+              </div>
+              <div class="text-sm ink-soft">video t = <span id="tReadout" class="font-mono ink">0.00</span> s</div>
+            </div>
+
+            ${sceneHTML()}
+
+            <!-- Playback controls -->
+            <div class="mt-4 flex items-center gap-3">
+              <button id="playBtn" class="btn btn-primary" aria-label="Play or pause">▶ Play</button>
+              <button id="stepBackBtn" class="btn btn-ghost" aria-label="Step back one frame" title="Step back 1 frame">⏮</button>
+              <button id="stepFwdBtn"  class="btn btn-ghost" aria-label="Step forward one frame" title="Step forward 1 frame">⏭</button>
+              <button id="jumpShotBtn" class="btn btn-ghost" aria-label="Jump to the shot">Jump to shot</button>
+              <input id="scrub" class="scrub flex-1" type="range" min="0" max="1000" value="0" aria-label="Scrub timeline" />
+              <div class="font-mono text-sm ink-soft tabular-nums w-24 text-right" id="timeLabel">0.00 / 0.00</div>
+            </div>
+          </div>
+
+          <p class="text-xs ink-soft mt-2 px-2 italic">Video created with RunwayML</p>
+          <p class="text-sm ink-soft mt-4 px-2">
+            The video starts just before the shot — use <kbd class="px-1.5 py-0.5 rounded bg-white border border-[rgba(26,36,51,.15)] font-mono text-xs">Space</kbd> play/pause &nbsp;·&nbsp;
+            <kbd class="px-1.5 py-0.5 rounded bg-white border border-[rgba(26,36,51,.15)] font-mono text-xs">←</kbd>
+            <kbd class="px-1.5 py-0.5 rounded bg-white border border-[rgba(26,36,51,.15)] font-mono text-xs">→</kbd> step frame &nbsp;·&nbsp;
+            <kbd class="px-1.5 py-0.5 rounded bg-white border border-[rgba(26,36,51,.15)] font-mono text-xs">1</kbd>
+            <kbd class="px-1.5 py-0.5 rounded bg-white border border-[rgba(26,36,51,.15)] font-mono text-xs">2</kbd>
+            <kbd class="px-1.5 py-0.5 rounded bg-white border border-[rgba(26,36,51,.15)] font-mono text-xs">3</kbd>
+            <kbd class="px-1.5 py-0.5 rounded bg-white border border-[rgba(26,36,51,.15)] font-mono text-xs">4</kbd> toggle overlays
+          </p>
+        </div>
+
+        <!-- Side panel: visual overlay toggles -->
+        <aside class="col-span-12 lg:col-span-3">
+          <div class="card p-5">
+            <div class="text-xs font-bold tracking-widest ink-soft mb-3">VISUAL OVERLAYS</div>
+            <div class="space-y-2">
+              <label class="overlay-toggle" data-toggle="xGhost" title="Show only the horizontal motion of the ball">
+                <input type="checkbox" class="sr-only">
+                <span class="toggle-pill" aria-hidden="true"></span>
+                <span class="flex-1 min-w-0">
+                  <span class="font-bold text-sm flex items-center gap-2">
+                    <svg width="22" height="6" viewBox="0 0 22 6" aria-hidden="true"><line x1="2" y1="3" x2="20" y2="3" stroke="var(--x-color)" stroke-width="5" stroke-linecap="round"/></svg>
+                    x-component ghost
+                  </span>
+                  <span class="block text-xs ink-soft mt-0.5">Horizontal motion only</span>
+                </span>
+                <span class="toggle-key" aria-hidden="true">1</span>
+              </label>
+
+              <label class="overlay-toggle" data-toggle="yGhost" title="Show only the vertical motion of the ball">
+                <input type="checkbox" class="sr-only">
+                <span class="toggle-pill" aria-hidden="true"></span>
+                <span class="flex-1 min-w-0">
+                  <span class="font-bold text-sm flex items-center gap-2">
+                    <svg width="22" height="6" viewBox="0 0 22 6" aria-hidden="true"><line x1="2" y1="3" x2="20" y2="3" stroke="var(--y-color)" stroke-width="5" stroke-linecap="round" stroke-dasharray="6 3"/></svg>
+                    y-component ghost
+                  </span>
+                  <span class="block text-xs ink-soft mt-0.5">Vertical motion only</span>
+                </span>
+                <span class="toggle-key" aria-hidden="true">2</span>
+              </label>
+
+              <label class="overlay-toggle" data-toggle="trail" title="Show the path the ball has traced">
+                <input type="checkbox" class="sr-only">
+                <span class="toggle-pill" aria-hidden="true"></span>
+                <span class="flex-1 min-w-0">
+                  <span class="font-bold text-sm flex items-center gap-2">
+                    <svg width="22" height="8" viewBox="0 0 22 8" aria-hidden="true"><path d="M 2 6 Q 11 -2 20 6" stroke="#FFD000" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+                    Trajectory trail
+                  </span>
+                  <span class="block text-xs ink-soft mt-0.5">The arc traced so far</span>
+                </span>
+                <span class="toggle-key" aria-hidden="true">3</span>
+              </label>
+
+              <label class="overlay-toggle" data-toggle="grid" title="Show coordinate grid">
+                <input type="checkbox" class="sr-only">
+                <span class="toggle-pill" aria-hidden="true"></span>
+                <span class="flex-1 min-w-0">
+                  <span class="font-bold text-sm flex items-center gap-2">
+                    <svg width="18" height="14" viewBox="0 0 18 14" aria-hidden="true" stroke="#555" stroke-width="1" opacity="0.7"><line x1="6" y1="0" x2="6" y2="14"/><line x1="12" y1="0" x2="12" y2="14"/><line x1="0" y1="5" x2="18" y2="5"/><line x1="0" y1="10" x2="18" y2="10"/></svg>
+                    Grid &amp; axes
+                  </span>
+                  <span class="block text-xs ink-soft mt-0.5">Coordinate reference</span>
+                </span>
+                <span class="toggle-key" aria-hidden="true">4</span>
+              </label>
+            </div>
+
+            ${state.teacher ? `
+              <hr class="my-4 border-[rgba(26,36,51,.1)]">
+              <label class="flex items-center gap-2 text-sm font-bold cursor-pointer">
+                <input id="calibToggle" type="checkbox" class="w-4 h-4">
+                <span>Show calibration overlay</span>
+              </label>
+              <p class="text-xs ink-soft mt-1">Teacher mode: verifies kinematic config alignment.</p>
+            ` : ''}
+          </div>
+
+          <div class="card p-5 mt-4">
+            <div class="text-xs font-bold tracking-widest ink-soft mb-2">PROMPT</div>
+            <p class="text-sm">Toggle the overlays on and off as you replay the shot. What's different about how each component moves?</p>
+            <button id="continueBtn" class="btn btn-primary w-full justify-center mt-4">Continue →</button>
+          </div>
+        </aside>
+      </section>
+    `;
+    wireObserve();
+  }
+
+  // Image-space ball position from launch (relative time t_rel, in seconds after launch)
+  function ballPxAt(t_rel){
+    const x = KIN.launchPx.x + KIN.vxPx * t_rel;
+    const y = KIN.launchPx.y - KIN.vyPx * t_rel + 0.5 * KIN.gPx * t_rel * t_rel;
+    return { x, y };
+  }
+
+  // Build the predicted-trajectory polyline (for calibration overlay)
+  function buildTrajectoryPath(){
+    const pts = [];
+    const N = 40;
+    for (let i = 0; i <= N; i++){
+      const t = (i / N) * KIN.tFlight;
+      const p = ballPxAt(t);
+      pts.push(`${p.x.toFixed(0)},${p.y.toFixed(0)}`);
+    }
+    return 'M ' + pts.join(' L ');
+  }
+
+  // Build a polyline path from launch to current time (for the trail)
+  function trailPathTo(tRel){
+    if (tRel <= 0) return '';
+    const N = 30;
+    const stop = Math.min(tRel, KIN.tFlight);
+    const pts = [];
+    for (let i = 0; i <= N; i++){
+      const t = (i / N) * stop;
+      const p = ballPxAt(t);
+      pts.push(`${p.x.toFixed(0)},${p.y.toFixed(0)}`);
+    }
+    return 'M ' + pts.join(' L ');
+  }
+
+  // Update overlay each frame
+  function paintOverlay(){
+    const v = document.getElementById('video');
+    if (!v) return;
+    const tVid = v.currentTime;
+    const tRel = tVid - KIN.tLaunch;
+    const inFlight = tRel >= 0 && tRel <= KIN.tFlight;
+
+    // Readouts
+    const tReadout  = document.getElementById('tReadout');
+    if (tReadout) tReadout.textContent = tVid.toFixed(2);
+    const timeLabel = document.getElementById('timeLabel');
+    if (timeLabel) timeLabel.textContent = `${tVid.toFixed(2)} / ${(v.duration||0).toFixed(2)}`;
+
+    // Scrubber
+    const scrub = document.getElementById('scrub');
+    if (scrub && document.activeElement !== scrub && v.duration){
+      scrub.value = Math.round((tVid / v.duration) * 1000);
+    }
+
+    // Ball position (image space). Clamp to flight window so ghosts pin at endpoints.
+    const tClamp = Math.max(0, Math.min(KIN.tFlight, tRel));
+    const ball = ballPxAt(tClamp);
+    const lx = KIN.launchPx.x, ly = KIN.launchPx.y;
+
+    // ----- TRAIL -----
+    if (state.toggles.trail){
+      const p = document.getElementById('trailPath');
+      if (p) p.setAttribute('d', trailPathTo(tRel));
+    }
+
+    // ----- X-GHOST (horizontal motion at launch height) -----
+    if (state.toggles.xGhost && (inFlight || tRel >= 0)){
+      const gx = ball.x, gy = ly;
+      const set = (id, attrs) => { const el = document.getElementById(id); for (const k in attrs) el.setAttribute(k, attrs[k]); };
+      set('xTrack',    { x1: lx, y1: ly, x2: gx, y2: gy });
+      set('xGhostDot', { cx: gx, cy: gy });
+      set('xGhostLabel', { x: gx, y: gy });
+      set('xProj',     { x1: ball.x, y1: ball.y, x2: gx, y2: gy });
+    }
+
+    // ----- Y-GHOST (vertical motion at launch x) -----
+    if (state.toggles.yGhost && (inFlight || tRel >= 0)){
+      const gx = lx, gy = ball.y;
+      const set = (id, attrs) => { const el = document.getElementById(id); for (const k in attrs) el.setAttribute(k, attrs[k]); };
+      set('yTrack',    { x1: lx, y1: ly, x2: gx, y2: gy });
+      set('yGhostDot', { cx: gx, cy: gy });
+      set('yGhostLabel', { x: gx, y: gy });
+      set('yProj',     { x1: ball.x, y1: ball.y, x2: gx, y2: gy });
+    }
+
+    // ----- Calibration (teacher only) -----
+    const dot = document.getElementById('calibDot');
+    if (dot){
+      if (inFlight){
+        const p = ballPxAt(tRel);
+        dot.setAttribute('cx', p.x);
+        dot.setAttribute('cy', p.y);
+        dot.setAttribute('opacity', '1');
+      } else {
+        dot.setAttribute('opacity', '0');
+      }
+    }
+
+    // ----- PREDICT (phase 2) -----
+    if (state.phase === 2){
+      // Auto-stop the reveal playback when target time is reached
+      if (state.predict.step === 'revealing'){
+        const cp = CHECKPOINTS[state.predict.idx];
+        if (tVid >= cp.targetTime - 0.005){
+          v.pause();
+          v.playbackRate = 1.0;
+          v.currentTime = cp.targetTime;
+          finishReveal();
+        }
+      }
+      paintPredictLayer();
+    }
+  }
+
+  // requestAnimationFrame loop that polls video time
+  let rafId = null;
+  function tick(){
+    paintOverlay();
+    rafId = requestAnimationFrame(tick);
+  }
+
+  function wireObserve(){
+    const v = document.getElementById('video');
+    const playBtn = document.getElementById('playBtn');
+    const scrub   = document.getElementById('scrub');
+
+    // Populate trajectory path
+    const tp = document.getElementById('trajPath');
+    if (tp) tp.setAttribute('d', buildTrajectoryPath());
+
+    // Error handling
+    v.addEventListener('error', () => {
+      document.getElementById('videoMissing')?.classList.remove('hidden');
+    });
+    v.addEventListener('loadedmetadata', () => {
+      const tl = document.getElementById('timeLabel');
+      if (tl) tl.textContent = `0.00 / ${v.duration.toFixed(2)}`;
+      // Jump past the dribbling — start where the shot setup begins
+      if (v.currentTime < 8.5) v.currentTime = 8.5;
+      applyMuteToVideo();
+    });
+
+    // Sync UI with native play/pause events
+    v.addEventListener('play',  () => { playBtn.textContent = '⏸ Pause'; });
+    v.addEventListener('pause', () => { playBtn.textContent = '▶ Play'; });
+    v.addEventListener('ended', () => { playBtn.textContent = '↺ Replay'; });
+
+    // Controls
+    playBtn.addEventListener('click', () => {
+      if (v.ended){ v.currentTime = 0; v.play(); return; }
+      if (v.paused) v.play(); else v.pause();
+    });
+    document.getElementById('stepBackBtn').addEventListener('click', () => stepFrames(-1));
+    document.getElementById('stepFwdBtn').addEventListener('click',  () => stepFrames(+1));
+    document.getElementById('jumpShotBtn').addEventListener('click', () => {
+      v.pause();
+      // jump slightly before launch so the student sees the release
+      v.currentTime = Math.max(0, KIN.tLaunch - 0.5);
+    });
+    scrub.addEventListener('input', (e) => {
+      v.pause();
+      const ratio = parseInt(e.target.value, 10) / 1000;
+      if (v.duration) v.currentTime = ratio * v.duration;
+    });
+
+    // Calibration overlay toggle (teacher mode)
+    const ct = document.getElementById('calibToggle');
+    if (ct){
+      ct.addEventListener('change', (e) => {
+        document.getElementById('calibLayer').style.display = e.target.checked ? '' : 'none';
+      });
+    }
+
+    // Wire overlay toggles
+    document.querySelectorAll('.overlay-toggle').forEach(label => {
+      const key = label.dataset.toggle;
+      const cb  = label.querySelector('input[type="checkbox"]');
+      cb.checked = !!state.toggles[key];
+      applyToggleVisibility(key);
+      cb.addEventListener('change', () => {
+        state.toggles[key] = cb.checked;
+        applyToggleVisibility(key);
+      });
+    });
+
+    document.getElementById('continueBtn').addEventListener('click', () => setPhase(2));
+
+    // Kick off the overlay tick
+    if (rafId) cancelAnimationFrame(rafId);
+    tick();
+  }
+
+  function stepFrames(n){
+    const v = document.getElementById('video');
+    if (!v) return;
+    v.pause();
+    v.currentTime = Math.max(0, Math.min((v.duration||0) - 0.001, v.currentTime + n / 30));
+  }
+
+  // =====================================================================
+  // ---- PHASE 2: PREDICT ----
+  // =====================================================================
+  function renderPredict(){
+    const cp = CHECKPOINTS[state.predict.idx];
+    main.innerHTML = `
+      <section class="grid grid-cols-12 gap-6">
+        <div class="col-span-12 lg:col-span-9">
+          <div class="card p-4">
+            <div class="flex items-center justify-between mb-3 px-2">
+              <div>
+                <div class="text-xs font-bold tracking-widest ink-soft">PHASE 2 · CHECKPOINT ${state.predict.idx + 1} OF ${CHECKPOINTS.length}</div>
+                <h2 class="text-2xl font-extrabold">${cp.headline}</h2>
+              </div>
+              <div class="text-sm ink-soft" id="phase2Status">click the video to place your guess</div>
+            </div>
+            ${sceneHTML({ crosshair: true })}
+            <p class="text-sm ink-soft mt-4 px-2">
+              The video is paused. Look at where the ball is right now — where will it be ${cp.futureSec.toFixed(2)}s from now?
+            </p>
+          </div>
+        </div>
+
+        <aside class="col-span-12 lg:col-span-3">
+          <div class="card p-5">
+            <div class="text-xs font-bold tracking-widest ink-soft mb-2">PREDICT</div>
+            <p class="text-sm leading-relaxed">${cp.prompt}</p>
+            <button id="revealBtn" class="btn btn-primary w-full justify-center mt-4" disabled>
+              <span id="revealBtnText">Place your guess first</span>
+            </button>
+            <button id="resetBtn" class="text-xs ink-soft underline mt-3 w-full text-center" style="display:none">Reset my guess</button>
+          </div>
+
+          <div id="revealCard" class="card p-5 mt-4" style="display:none">
+            <div class="text-xs font-bold tracking-widest ink-soft mb-3">YOUR GAP</div>
+            <div class="space-y-2 mb-4">
+              <div class="flex items-center justify-between p-2 rounded-lg" style="background:rgba(232,93,47,.08)">
+                <span class="text-sm font-bold flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-sm x-bg"></span> Horizontal
+                </span>
+                <span class="font-mono font-bold"><span id="dxValue">0.00</span> m</span>
+              </div>
+              <div class="flex items-center justify-between p-2 rounded-lg" style="background:rgba(15,140,127,.08)">
+                <span class="text-sm font-bold flex items-center gap-2">
+                  <span class="w-3 h-3 rounded-sm y-bg"></span> Vertical
+                </span>
+                <span class="font-mono font-bold"><span id="dyValue">0.00</span> m</span>
+              </div>
+            </div>
+            <p class="text-sm leading-relaxed" id="revealCopy"></p>
+            <button id="nextCheckpointBtn" class="btn btn-primary w-full justify-center mt-4">
+              ${state.predict.idx + 1 < CHECKPOINTS.length ? 'Next checkpoint →' : 'Continue to Phase 3 →'}
+            </button>
+          </div>
+        </aside>
+      </section>
+    `;
+    wirePredict();
+  }
+
+  function wirePredict(){
+    const v        = document.getElementById('video');
+    const wrap     = document.getElementById('sceneWrap');
+    const revealBt = document.getElementById('revealBtn');
+    const revealTx = document.getElementById('revealBtnText');
+    const resetBt  = document.getElementById('resetBtn');
+    const status   = document.getElementById('phase2Status');
+    const cp       = CHECKPOINTS[state.predict.idx];
+
+    // Reset state for this checkpoint
+    state.predict.step   = 'awaiting';
+    state.predict.click  = null;
+    state.predict.actual = null;
+    // Reset toggles so phase 1 visuals don't bleed into phase 2
+    Object.keys(state.toggles).forEach(k => state.toggles[k] = false);
+
+    // Seek to pauseAt as soon as metadata is available
+    const seek = () => { v.currentTime = cp.pauseAt; v.pause(); applyMuteToVideo(); };
+    if (v.readyState >= 1) seek();
+    else v.addEventListener('loadedmetadata', seek, { once: true });
+
+    v.addEventListener('error', () => {
+      document.getElementById('videoMissing')?.classList.remove('hidden');
+    });
+
+    // Click handler: convert screen pixels → video viewBox coords
+    wrap.addEventListener('click', (e) => {
+      if (state.predict.step !== 'awaiting' && state.predict.step !== 'placed') return;
+      const rect = wrap.getBoundingClientRect();
+      const sx = (e.clientX - rect.left) / rect.width  * KIN.videoW;
+      const sy = (e.clientY - rect.top)  / rect.height * KIN.videoH;
+      state.predict.click = { x: sx, y: sy };
+      state.predict.step  = 'placed';
+      revealBt.disabled = false;
+      revealTx.textContent = 'Reveal where the ball went →';
+      resetBt.style.display = '';
+      status.textContent = 'Click again to adjust — or Reveal when ready.';
+      live.textContent = 'Prediction placed. Click reveal to see the actual position.';
+      SOUND.click();
+      paintPredictLayer();
+    });
+
+    resetBt.addEventListener('click', () => {
+      if (state.predict.step === 'revealed' || state.predict.step === 'revealing') return;
+      state.predict.click = null;
+      state.predict.step  = 'awaiting';
+      revealBt.disabled = true;
+      revealTx.textContent = 'Place your guess first';
+      resetBt.style.display = 'none';
+      status.textContent = 'click the video to place your guess';
+      paintPredictLayer();
+    });
+
+    revealBt.addEventListener('click', () => {
+      if (state.predict.step !== 'placed') return;
+      startReveal();
+    });
+
+    document.getElementById('nextCheckpointBtn')?.addEventListener('click', () => {
+      if (state.predict.idx + 1 < CHECKPOINTS.length){
+        state.predict.idx += 1;
+        render();      // re-render phase 2 for next checkpoint
+      } else {
+        state.predict.idx = 0;  // reset for re-runs
+        setPhase(3);
+      }
+    });
+
+    if (rafId) cancelAnimationFrame(rafId);
+    tick();
+  }
+
+  function startReveal(){
+    state.predict.step = 'revealing';
+    document.getElementById('revealBtn').disabled = true;
+    document.getElementById('revealBtnText').textContent = 'Revealing...';
+    document.getElementById('phase2Status').textContent = 'Watch the ball play forward to the moment you predicted...';
+    const v = document.getElementById('video');
+    v.playbackRate = 0.5;          // slow-motion reveal
+    v.play();
+  }
+
+  function finishReveal(){
+    const cp = CHECKPOINTS[state.predict.idx];
+    state.predict.actual = ballPxAt(cp.targetTime - KIN.tLaunch);
+    state.predict.step = 'revealed';
+
+    const click  = state.predict.click;
+    const actual = state.predict.actual;
+    const dxPx = click.x - actual.x;
+    const dyPx = click.y - actual.y;
+    const dxM  = Math.abs(dxPx) / KIN.pxPerMeter;
+    const dyM  = Math.abs(dyPx) / KIN.pxPerMeter;
+
+    // Log for the exit ticket
+    state.predict.log[state.predict.idx] = {
+      idx: state.predict.idx,
+      click: { ...click },
+      actual: { ...actual },
+      dxPx, dyPx, dxM, dyM,
+    };
+
+    // Show the gap card
+    document.getElementById('dxValue').textContent = dxM.toFixed(2);
+    document.getElementById('dyValue').textContent = dyM.toFixed(2);
+    document.getElementById('revealCopy').textContent = revealCopy(dxM, dyM);
+    const card = document.getElementById('revealCard');
+    card.style.display = '';
+    card.classList.add('anim-fade');
+
+    // Update status
+    document.getElementById('phase2Status').textContent = 'Reveal complete — review your gap.';
+    live.textContent = `Reveal complete. Horizontal gap ${dxM.toFixed(2)} meters, vertical gap ${dyM.toFixed(2)} meters.`;
+    SOUND.chime();
+
+    paintPredictLayer();
+  }
+
+  // Adaptive encouraging copy — no right/wrong, just observations
+  function revealCopy(dxM, dyM){
+    const small = 0.20;
+    if (dxM < small && dyM < small){
+      return 'Impressively close on both components. You seem to have a strong intuition for how horizontal and vertical motion combine.';
+    }
+    const ratio = dxM / Math.max(dyM, 0.01);
+    if (ratio < 0.65){
+      return 'Notice how your x-prediction was much closer than your y-prediction. The horizontal motion is simple — constant speed — but gravity is constantly tugging on the vertical motion. What does that tell you?';
+    }
+    if (ratio > 1.55){
+      return 'Your y-prediction was closer than your x-prediction — uncommon! Most students underestimate gravity\'s effect. What helped you see the vertical motion this time?';
+    }
+    return 'Both components were off by similar amounts. Try the next checkpoint thinking about them separately: where would the ball be if there were no gravity? Where would it be if there were no horizontal motion?';
+  }
+
+  function paintPredictLayer(){
+    const click  = state.predict.click;
+    const actual = state.predict.actual;
+    const step   = state.predict.step;
+
+    // Prediction marker (visible once placed)
+    const pm = document.getElementById('predMarker');
+    if (pm){
+      if (click){
+        pm.style.display = '';
+        pm.setAttribute('transform', `translate(${click.x.toFixed(1)}, ${click.y.toFixed(1)})`);
+      } else {
+        pm.style.display = 'none';
+      }
+    }
+
+    // Actual marker (visible only after reveal)
+    const am = document.getElementById('actualMarker');
+    if (am){
+      if (actual && step === 'revealed'){
+        if (am.style.display === 'none'){
+          am.classList.add('anim-pop');   // pop-in once
+        }
+        am.style.display = '';
+        am.setAttribute('transform', `translate(${actual.x.toFixed(1)}, ${actual.y.toFixed(1)})`);
+      } else {
+        am.style.display = 'none';
+        am.classList.remove('anim-pop');
+      }
+    }
+
+    // Gap line + labels (visible after reveal)
+    const gl  = document.getElementById('gapLine');
+    const dxg = document.getElementById('dxLabelGroup');
+    const dyg = document.getElementById('dyLabelGroup');
+    if (gl && dxg && dyg){
+      if (click && actual && step === 'revealed'){
+        gl.style.display = '';
+        gl.setAttribute('x1', click.x);  gl.setAttribute('y1', click.y);
+        gl.setAttribute('x2', actual.x); gl.setAttribute('y2', actual.y);
+
+        // dx label: above the line, near the midpoint horizontally
+        const dxAbs = Math.abs(actual.x - click.x);
+        if (dxAbs > 60){
+          dxg.style.display = '';
+          dxg.classList.add('anim-fade');
+          const midX = (click.x + actual.x) / 2;
+          const labelY = Math.min(click.y, actual.y) - 56;
+          dxg.setAttribute('transform', `translate(${(midX - 80).toFixed(0)}, ${Math.max(20, labelY).toFixed(0)})`);
+          document.getElementById('dxLabelText').textContent = `Δx ${(dxAbs / KIN.pxPerMeter).toFixed(2)} m`;
+        } else { dxg.style.display = 'none'; }
+
+        // dy label: to the right of the line, vertically centered
+        const dyAbs = Math.abs(actual.y - click.y);
+        if (dyAbs > 60){
+          dyg.style.display = '';
+          dyg.classList.add('anim-fade');
+          const midY = (click.y + actual.y) / 2;
+          const labelX = Math.max(click.x, actual.x) + 24;
+          dyg.setAttribute('transform', `translate(${Math.min(KIN.videoW - 180, labelX).toFixed(0)}, ${(midY - 19).toFixed(0)})`);
+          document.getElementById('dyLabelText').textContent = `Δy ${(dyAbs / KIN.pxPerMeter).toFixed(2)} m`;
+        } else { dyg.style.display = 'none'; }
+      } else {
+        gl.style.display = 'none';
+        dxg.style.display = 'none';
+        dyg.style.display = 'none';
+      }
+    }
+  }
+
+  // Show/hide an overlay layer based on state.toggles
+  function applyToggleVisibility(key){
+    const layerId = { xGhost:'xGhostLayer', yGhost:'yGhostLayer', trail:'trailLayer', grid:'gridLayer' }[key];
+    const layer = document.getElementById(layerId);
+    if (layer) layer.style.display = state.toggles[key] ? '' : 'none';
+    if (state.toggles[key]) paintOverlay();        // immediate refresh on enable
+  }
+
+  // Programmatically flip a toggle (used by keyboard shortcuts)
+  function setToggle(key, value){
+    state.toggles[key] = value;
+    const label = document.querySelector(`.overlay-toggle[data-toggle="${key}"]`);
+    if (label){
+      const cb = label.querySelector('input[type="checkbox"]');
+      if (cb) cb.checked = value;
+    }
+    applyToggleVisibility(key);
+  }
+
+  // =====================================================================
+  // ---- PHASE 3: EXPLAIN ----
+  // =====================================================================
+  // Prompt definitions. Keep stable IDs — the exit ticket will reference them.
+  const EXPLAIN_PROMPTS = [
+    {
+      id: 'horizontal',
+      number: 1,
+      title: 'The horizontal motion',
+      accent: 'var(--x-color)',
+      tint:   'rgba(232,93,47,.06)',
+      prompt: 'Describe the horizontal motion of the ball in your own words. What kind of motion was it?',
+      hint:   'Think about what the coral x-ghost was doing in Phase 1.',
+      placeholder: 'In a few sentences...',
+    },
+    {
+      id: 'vertical',
+      number: 2,
+      title: 'The vertical motion',
+      accent: 'var(--y-color)',
+      tint:   'rgba(15,140,127,.06)',
+      prompt: 'Describe the vertical motion of the ball. How was it different from the horizontal motion?',
+      hint:   'Think about what the teal y-ghost was doing — and what caused that.',
+      placeholder: 'In a few sentences...',
+    },
+    {
+      id: 'predictions',
+      number: 3,
+      title: 'Reflect on your predictions',
+      accent: '#D4A017',
+      tint:   'rgba(212,160,23,.06)',
+      requiresPredictions: true,
+      // prompt is built dynamically using state.predict.log
+      hint:   'Compare your horizontal gaps to your vertical gaps. Is there a pattern?',
+      placeholder: 'What does this tell you?',
+    },
+    {
+      id: 'bigIdea',
+      number: 4,
+      title: 'The one big idea',
+      accent: 'var(--accent)',
+      tint:   'rgba(44,62,80,.04)',
+      prompt: 'If you had to tell a friend the ONE most important thing about projectile motion, what would you say?',
+      hint:   'Imagine they\'ve never seen a ball thrown before. One sentence is enough.',
+      placeholder: 'My one big takeaway is...',
+    },
+  ];
+
+  function buildPredictionsPrompt(){
+    const log = state.predict.log.filter(Boolean);
+    if (!log.length){
+      return 'You haven\'t completed any predictions yet — feel free to skip this one, or go back to Phase 2.';
+    }
+    const lines = log.map((r, i) =>
+      `<div class="font-mono text-sm flex gap-4 mt-1 ink-soft">
+         <span class="font-bold ink">Checkpoint ${i+1}:</span>
+         <span><span class="x-fg font-bold">Δx</span> = ${r.dxM.toFixed(2)} m</span>
+         <span><span class="y-fg font-bold">Δy</span> = ${r.dyM.toFixed(2)} m</span>
+       </div>`
+    ).join('');
+    return `Looking back at your prediction gaps:
+       <div class="my-2 p-3 rounded-lg bg-[rgba(26,36,51,.04)] border border-[rgba(26,36,51,.08)]">${lines}</div>
+       What does the difference between your horizontal and vertical gaps tell you about how the two motions behave?`;
+  }
+
+  function renderExplain(){
+    const answered = EXPLAIN_PROMPTS.filter(p => (state.explain[p.id] || '').trim().length > 0).length;
+    const total    = EXPLAIN_PROMPTS.length;
+
+    const cards = EXPLAIN_PROMPTS.map(p => {
+      const promptHTML = p.id === 'predictions' ? buildPredictionsPrompt() : p.prompt;
+      const value = (state.explain[p.id] || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      return `
+        <div class="card p-6 flex gap-5" style="background:linear-gradient(180deg, ${p.tint} 0%, #FFFFFF 60%)">
+          <div class="accent-bar" style="background:${p.accent}"></div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-baseline gap-3 mb-1">
+              <span class="text-2xl font-extrabold" style="color:${p.accent}">${p.number}</span>
+              <h3 class="text-lg font-extrabold">${p.title}</h3>
+            </div>
+            <div class="ink mb-1 leading-relaxed">${promptHTML}</div>
+            <div class="text-xs ink-soft mb-3 italic">💡 ${p.hint}</div>
+            <textarea
+              class="explain-area"
+              data-prompt-id="${p.id}"
+              placeholder="${p.placeholder}"
+              aria-label="${p.title}"
+            >${value}</textarea>
+            <div class="flex justify-end mt-1">
+              <span class="text-xs ink-soft" id="words-${p.id}">${countWords(state.explain[p.id])} words</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    main.innerHTML = `
+      <section class="max-w-3xl mx-auto">
+        <div class="mb-6 flex items-start justify-between gap-4">
+          <div>
+            <div class="text-xs font-bold tracking-widest ink-soft mb-1">PHASE 3</div>
+            <h2 class="text-3xl font-extrabold leading-tight">Put it into words</h2>
+            <p class="ink-soft mt-1">Step back from the video and articulate what you noticed. Your answers will appear in your exit ticket.</p>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-xs ink-soft">Answered</div>
+            <div class="text-2xl font-extrabold tabular-nums"><span id="answeredCount">${answered}</span> / ${total}</div>
+          </div>
+        </div>
+
+        <div class="space-y-4">${cards}</div>
+
+        <div class="notice p-4 mt-6 flex gap-3 text-sm">
+          <span aria-hidden="true">💾</span>
+          <div>Your responses live only in this browser tab. Don't refresh until you've reached the exit ticket and saved it.</div>
+        </div>
+
+        <div class="flex justify-between items-center mt-6">
+          <button id="backToPredictBtn" class="btn btn-ghost">← Back to predictions</button>
+          <button id="continueToRevealBtn" class="btn btn-primary">Continue →</button>
+        </div>
+      </section>
+    `;
+    wireExplain();
+  }
+
+  function countWords(s){
+    if (!s) return 0;
+    const trimmed = s.trim();
+    if (!trimmed) return 0;
+    return trimmed.split(/\s+/).length;
+  }
+
+  function wireExplain(){
+    // Cancel the overlay raf loop — phase 3 has no overlay
+    if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+
+    // Auto-save on input
+    document.querySelectorAll('textarea.explain-area').forEach(ta => {
+      ta.addEventListener('input', () => {
+        const id = ta.dataset.promptId;
+        state.explain[id] = ta.value;
+        // word count
+        const w = document.getElementById(`words-${id}`);
+        if (w) w.textContent = `${countWords(ta.value)} words`;
+        // answered count
+        const answered = EXPLAIN_PROMPTS.filter(p => (state.explain[p.id] || '').trim().length > 0).length;
+        const ac = document.getElementById('answeredCount');
+        if (ac) ac.textContent = answered;
+      });
+    });
+
+    document.getElementById('backToPredictBtn').addEventListener('click', () => setPhase(2));
+    document.getElementById('continueToRevealBtn').addEventListener('click', () => setPhase(4));
+  }
+
+  // =====================================================================
+  // ---- PHASE 4: STROBOSCOPIC REVEAL ----
+  // =====================================================================
+  const STROBE_N = 7;     // 8 dots total (i = 0..7)
+
+  function renderReveal(){
+    const isComplete = state.reveal.step === 'complete';
+    main.innerHTML = `
+      <section class="grid grid-cols-12 gap-6">
+        <div class="col-span-12 lg:col-span-9">
+          <div class="card p-4">
+            <div class="mb-3 px-2">
+              <div class="text-xs font-bold tracking-widest ink-soft">PHASE 4</div>
+              <h2 class="text-2xl font-extrabold">The whole shot, frozen in time</h2>
+            </div>
+            ${sceneHTML()}
+            <p class="text-sm ink-soft mt-4 px-2">
+              The video is paused at the moment of release. Click <strong>Reveal</strong> to see the entire flight at once — with snapshots taken every 0.08 seconds.
+            </p>
+          </div>
+        </div>
+
+        <aside class="col-span-12 lg:col-span-3">
+          <div id="revealCtaCard" class="card p-5" style="${isComplete ? 'display:none' : ''}">
+            <div class="text-xs font-bold tracking-widest ink-soft mb-2">REVEAL</div>
+            <p class="text-sm mb-4">You've observed, predicted, and explained. Now see all of it at once.</p>
+            <button id="strobeRevealBtn" class="btn btn-primary w-full justify-center text-lg">
+              Reveal the whole shot →
+            </button>
+          </div>
+
+          <div id="revealCalloutsWrap" class="space-y-3" style="${isComplete ? '' : 'display:none'}">
+            <div class="card p-4 callout-card" style="animation-delay:.2s; background:linear-gradient(180deg, rgba(232,93,47,.08) 0%, #fff 60%)">
+              <div class="flex gap-3 items-start">
+                <span class="w-3 h-3 rounded-full x-bg mt-1.5 flex-shrink-0"></span>
+                <div>
+                  <div class="text-xs font-bold tracking-widest x-fg mb-1">HORIZONTAL PATTERN</div>
+                  <p class="text-sm leading-relaxed">The <strong class="x-fg">coral dots</strong> are <strong>evenly spaced</strong>. Every 0.08 seconds, the ball moves the same horizontal distance. That's <strong>constant velocity</strong> — no force acts horizontally.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card p-4 callout-card" style="animation-delay:.6s; background:linear-gradient(180deg, rgba(15,140,127,.08) 0%, #fff 60%)">
+              <div class="flex gap-3 items-start">
+                <span class="w-3 h-3 rounded-full y-bg mt-1.5 flex-shrink-0"></span>
+                <div>
+                  <div class="text-xs font-bold tracking-widest y-fg mb-1">VERTICAL PATTERN</div>
+                  <p class="text-sm leading-relaxed">The <strong class="y-fg">teal dots</strong> are <strong>bunched at the top, spread out below</strong>. The ball slows going up, then speeds up coming down — that's <strong>acceleration from gravity</strong>.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="card p-4 callout-card" style="animation-delay:1.0s">
+              <div class="flex gap-3 items-start">
+                <span class="text-lg mt-0.5" aria-hidden="true">💡</span>
+                <div>
+                  <div class="text-xs font-bold tracking-widest ink-soft mb-1">THE BIG IDEA</div>
+                  <p class="text-sm leading-relaxed">Each <strong style="color:#B8860B">yellow strobe dot</strong> is the <strong>sum</strong> of one coral dot and one teal dot. The ball is doing <strong>both motions at once</strong> — and they're completely independent of each other.</p>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex gap-2 pt-2">
+              <button id="replayRevealBtn" class="btn btn-ghost flex-1 justify-center text-sm">↻ Replay</button>
+              <button id="continueToExitBtn" class="btn btn-primary flex-1 justify-center">Exit ticket →</button>
+            </div>
+          </div>
+        </aside>
+      </section>
+    `;
+    wireReveal();
+  }
+
+  function wireReveal(){
+    const v = document.getElementById('video');
+
+    // Seek to launch moment and pause
+    const seek = () => { v.currentTime = KIN.tLaunch; v.pause(); applyMuteToVideo(); };
+    if (v.readyState >= 1) seek();
+    else v.addEventListener('loadedmetadata', seek, { once: true });
+
+    v.addEventListener('error', () => {
+      document.getElementById('videoMissing')?.classList.remove('hidden');
+    });
+
+    // If we landed back here with state already complete, restore the strobe markup immediately (no animation restart)
+    if (state.reveal.step === 'complete'){
+      const layer = document.getElementById('stroboLayer');
+      layer.style.display = '';
+      layer.innerHTML = buildStroboMarkup({ animate: false });
+    }
+
+    document.getElementById('strobeRevealBtn')?.addEventListener('click', startStroboReveal);
+    document.getElementById('replayRevealBtn')?.addEventListener('click', () => {
+      // Reset and replay
+      state.reveal.step = 'awaiting';
+      const layer = document.getElementById('stroboLayer');
+      layer.innerHTML = '';
+      layer.style.display = 'none';
+      // re-render to bring back the CTA card
+      render();
+      setTimeout(startStroboReveal, 60);  // small beat
+    });
+    document.getElementById('continueToExitBtn')?.addEventListener('click', () => setPhase(5));
+
+    // Phase 4 doesn't need the overlay tick — kill it if running
+    if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+  }
+
+  function startStroboReveal(){
+    state.reveal.step = 'animating';
+    const layer = document.getElementById('stroboLayer');
+    layer.innerHTML = buildStroboMarkup({ animate: true });
+    layer.style.display = '';
+    live.textContent = 'Revealing the full trajectory and its components.';
+    SOUND.whoosh();
+    // Chime when the strobe dots finish popping
+    setTimeout(() => SOUND.chime(), 1700);
+
+    // After the full animation (~3.4s), reveal the callouts
+    setTimeout(() => {
+      state.reveal.step = 'complete';
+      // Swap CTA → callouts (without re-rendering the SVG, so the strobe stays put)
+      const cta = document.getElementById('revealCtaCard');
+      const callouts = document.getElementById('revealCalloutsWrap');
+      if (cta) cta.style.display = 'none';
+      if (callouts) callouts.style.display = '';
+    }, 3400);
+  }
+
+  // Build the stroboscopic overlay markup.
+  // animate=true → CSS animations fire fresh; animate=false → static snapshot (for revisits)
+  function buildStroboMarkup({ animate }){
+    const N      = STROBE_N;
+    const lx     = KIN.launchPx.x, ly = KIN.launchPx.y;
+    const lastP  = ballPxAt(KIN.tFlight);
+
+    // Trajectory polyline
+    let arcD = '';
+    const STEPS = 40;
+    for (let i = 0; i <= STEPS; i++){
+      const t = (i / STEPS) * KIN.tFlight;
+      const p = ballPxAt(t);
+      arcD += (i === 0 ? 'M ' : 'L ') + `${p.x.toFixed(1)} ${p.y.toFixed(1)} `;
+    }
+
+    // Find vertical span of the flight for the y-baseline range
+    let minY = ly, maxY = ly;
+    for (let i = 0; i <= STEPS; i++){
+      const p = ballPxAt((i/STEPS) * KIN.tFlight);
+      if (p.y < minY) minY = p.y;
+      if (p.y > maxY) maxY = p.y;
+    }
+
+    // Helpers (with or without animation)
+    const arcStyle  = animate ? '' : 'style="stroke-dashoffset:0; animation:none"';
+    const baseStyle = (delay) => animate ? `style="animation-delay:${delay}ms"` : 'style="opacity:.85; animation:none"';
+    const dotStyle  = (delay) => animate ? `style="animation-delay:${delay}ms"` : 'style="opacity:1; animation:none"';
+
+    let html = '';
+
+    // Trajectory arc (draws first, 0.0–1.1s)
+    html += `<path class="strobe-arc" d="${arcD}" pathLength="100" ${arcStyle}/>`;
+
+    // Horizontal baseline (coral, extends from launch x to past last dot)
+    html += `<line class="strobe-baseline" x1="${lx - 20}" y1="${ly}" x2="${lastP.x + 60}" y2="${ly}"
+              stroke="var(--x-color)" stroke-width="3" stroke-dasharray="14 8"
+              ${baseStyle(1700)}/>`;
+
+    // Vertical baseline (teal, extends covering full y range with margin)
+    html += `<line class="strobe-baseline" x1="${lx}" y1="${minY - 30}" x2="${lx}" y2="${maxY + 30}"
+              stroke="var(--y-color)" stroke-width="3" stroke-dasharray="14 8"
+              ${baseStyle(2100)}/>`;
+
+    // Strobe dots on the trajectory (8 dots, 1.0s–1.7s)
+    for (let i = 0; i <= N; i++){
+      const t = (i / N) * KIN.tFlight;
+      const p = ballPxAt(t);
+      const delay = 1100 + i * 95;
+      html += `<circle class="strobe-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="16"
+                fill="#FFD60A" stroke="white" stroke-width="3"
+                filter="drop-shadow(0 0 6px rgba(255,214,10,.6))"
+                ${dotStyle(delay)}/>`;
+    }
+
+    // Coral projection dots on horizontal baseline (1.9s–2.6s) — these will be evenly spaced
+    for (let i = 0; i <= N; i++){
+      const t = (i / N) * KIN.tFlight;
+      const p = ballPxAt(t);
+      const delay = 2000 + i * 75;
+      html += `<circle class="strobe-dot" cx="${p.x.toFixed(1)}" cy="${ly}" r="13"
+                fill="var(--x-color)" stroke="white" stroke-width="3"
+                ${dotStyle(delay)}/>`;
+    }
+
+    // Teal projection dots on vertical baseline (2.4s–3.1s) — these will be bunched at top
+    for (let i = 0; i <= N; i++){
+      const t = (i / N) * KIN.tFlight;
+      const p = ballPxAt(t);
+      const delay = 2500 + i * 75;
+      html += `<circle class="strobe-dot" cx="${lx}" cy="${p.y.toFixed(1)}" r="13"
+                fill="var(--y-color)" stroke="white" stroke-width="3"
+                ${dotStyle(delay)}/>`;
+    }
+
+    return html;
+  }
+
+  // =====================================================================
+  // ---- PHASE 5: EXIT TICKET ----
+  // =====================================================================
+
+  // Build an idealized stroboscopic SVG for the printed exit ticket.
+  // We use a symmetric clean parabola so the spacing pattern is obvious in print.
+  function buildExitDiagram(){
+    // viewBox 800 × 360; trajectory from (80,240) to (700,240), apex at (390,150)
+    const N = 6; // 7 dots
+    const lx = 80, ly = 240;
+    // synthetic kinematics: tFlight = 1.0 (normalized), x(t)=80+620t, y(t)=240-360t+360t²
+    const pos = t => ({ x: 80 + 620 * t, y: 240 - 360 * t + 360 * t * t });
+
+    // Arc polyline
+    let arcD = '';
+    for (let i = 0; i <= 40; i++){
+      const t = i / 40;
+      const p = pos(t);
+      arcD += (i === 0 ? 'M ' : 'L ') + `${p.x.toFixed(1)} ${p.y.toFixed(1)} `;
+    }
+
+    let dots = '';
+    for (let i = 0; i <= N; i++){
+      const t = i / N;
+      const p = pos(t);
+      // yellow strobe on arc
+      dots += `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="11" fill="#FFD60A" stroke="#222" stroke-width="1.5"/>`;
+      // coral on horizontal baseline (evenly spaced)
+      dots += `<circle cx="${p.x.toFixed(1)}" cy="${ly}" r="9" fill="#E85D2F" stroke="white" stroke-width="2"/>`;
+      // teal on vertical baseline (bunched near apex)
+      dots += `<circle cx="${lx}" cy="${p.y.toFixed(1)}" r="9" fill="#0F8C7F" stroke="white" stroke-width="2"/>`;
+    }
+
+    return `
+      <svg viewBox="0 0 800 360" xmlns="http://www.w3.org/2000/svg" class="w-full" style="max-height:340px">
+        <!-- baselines -->
+        <line x1="60" y1="${ly}" x2="730" y2="${ly}" stroke="#E85D2F" stroke-width="2.5" stroke-dasharray="10 6" opacity="0.85"/>
+        <line x1="${lx}" y1="120" x2="${lx}" y2="260" stroke="#0F8C7F" stroke-width="2.5" stroke-dasharray="10 6" opacity="0.85"/>
+        <!-- arc -->
+        <path d="${arcD}" stroke="#E0AC00" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+        <!-- dots -->
+        ${dots}
+        <!-- axis labels -->
+        <text x="740" y="${ly+5}" font-family="Nunito" font-size="20" font-weight="800" fill="#E85D2F">x</text>
+        <text x="${lx-4}" y="112" font-family="Nunito" font-size="20" font-weight="800" fill="#0F8C7F" text-anchor="end">y</text>
+        <!-- callouts -->
+        <text x="395" y="335" font-family="Nunito" font-size="13" font-weight="700" fill="#E85D2F" text-anchor="middle">
+          horizontal: even spacing → constant velocity
+        </text>
+        <text x="${lx-12}" y="195" font-family="Nunito" font-size="13" font-weight="700" fill="#0F8C7F" text-anchor="end" transform="rotate(-90 ${lx-12} 195)">
+          vertical: bunched at apex → acceleration
+        </text>
+      </svg>
+    `;
+  }
+
+  function htmlEscape(s){
+    return (s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  // Render a user response: shown filled if they wrote something, else "(not answered)"
+  function renderResponse(text){
+    const t = (text || '').trim();
+    return t ? `<p class="leading-relaxed whitespace-pre-wrap">${htmlEscape(t)}</p>`
+             : `<p class="ink-soft italic">(not answered)</p>`;
+  }
+
+  // Build the "My predictions" table from state.predict.log
+  function renderPredictionsTable(){
+    const log = state.predict.log.filter(Boolean);
+    if (!log.length){
+      return `<p class="ink-soft italic mb-3">No prediction checkpoints completed.</p>`;
+    }
+    const rows = log.map((r, i) => `
+      <tr>
+        <td class="py-2 px-3 border-b border-[rgba(26,36,51,.1)] font-bold">Checkpoint ${i+1}</td>
+        <td class="py-2 px-3 border-b border-[rgba(26,36,51,.1)] font-mono"><span class="x-fg font-bold">Δx</span> = ${r.dxM.toFixed(2)} m</td>
+        <td class="py-2 px-3 border-b border-[rgba(26,36,51,.1)] font-mono"><span class="y-fg font-bold">Δy</span> = ${r.dyM.toFixed(2)} m</td>
+      </tr>
+    `).join('');
+    return `
+      <table class="w-full text-sm mb-3">
+        <thead>
+          <tr class="text-left ink-soft uppercase text-xs">
+            <th class="py-1 px-3 font-bold">Checkpoint</th>
+            <th class="py-1 px-3 font-bold">Horizontal gap</th>
+            <th class="py-1 px-3 font-bold">Vertical gap</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    `;
+  }
+
+  function renderExit(){
+    const today = new Date().toLocaleDateString(undefined, { year:'numeric', month:'long', day:'numeric' });
+
+    const questionCards = EXIT_QUESTIONS.map((q, i) => {
+      const value = htmlEscape(state.exit[q.id]);
+      return `
+        <div class="card p-5">
+          <div class="flex items-baseline gap-3 mb-1">
+            <span class="text-xl font-extrabold ink-soft">${i + 1}.</span>
+            <h3 class="font-extrabold">${q.title}</h3>
+          </div>
+          <p class="mb-3 leading-relaxed">${q.body}</p>
+          <textarea
+            class="explain-area print-lined"
+            data-exit-id="${q.id}"
+            placeholder="Your answer..."
+            aria-label="Question ${i + 1}: ${q.title}"
+          >${value}</textarea>
+        </div>
+      `;
+    }).join('');
+
+    main.innerHTML = `
+      <section class="max-w-3xl mx-auto">
+        <!-- HEADER -->
+        <div class="card p-6 mb-5">
+          <div class="flex items-start justify-between gap-6 flex-wrap">
+            <div>
+              <div class="text-xs font-bold tracking-widest ink-soft">PHASE 5 · EXIT TICKET</div>
+              <h1 class="text-3xl font-extrabold leading-tight mt-1">Projectile Motion — Exit Ticket</h1>
+              <p class="ink-soft">Advanced Physics XI</p>
+            </div>
+            <div class="text-sm space-y-1 min-w-[14rem]">
+              <div class="flex items-center gap-2">
+                <span class="font-bold w-14">Name:</span>
+                <span class="flex-1 border-b border-[rgba(26,36,51,.4)] h-6"></span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="font-bold w-14">Date:</span>
+                <span class="flex-1 border-b border-[rgba(26,36,51,.4)] h-6 flex items-end pb-0.5">${today}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Action bar (screen only) -->
+        <div class="no-print flex flex-wrap items-center gap-3 mb-6 p-4 rounded-xl" style="background:rgba(44,62,80,.05); border:1px solid rgba(44,62,80,.12)">
+          <span class="text-2xl" aria-hidden="true">🖨️</span>
+          <div class="flex-1 min-w-[14rem]">
+            <div class="font-bold">Print or Save as PDF</div>
+            <div class="text-sm ink-soft">Your printed exit ticket is the only record of your work. Once you close this tab, everything is gone.</div>
+          </div>
+          <button id="printBtn" class="btn btn-primary">Print / Save as PDF</button>
+        </div>
+
+        <!-- THE VISUAL -->
+        <div class="card p-5 mb-5">
+          <div class="text-xs font-bold tracking-widest ink-soft mb-2">THE SHOT, DECOMPOSED</div>
+          ${buildExitDiagram()}
+          <p class="text-xs ink-soft text-center mt-2 italic">Stroboscopic snapshots taken at equal time intervals.</p>
+        </div>
+
+        <!-- WHAT I OBSERVED -->
+        <div class="card p-6 mb-5">
+          <h2 class="text-lg font-extrabold mb-3">What I observed</h2>
+          <div class="space-y-4">
+            <div>
+              <div class="text-xs font-bold tracking-widest x-fg mb-1">HORIZONTAL MOTION</div>
+              ${renderResponse(state.explain.horizontal)}
+            </div>
+            <div>
+              <div class="text-xs font-bold tracking-widest y-fg mb-1">VERTICAL MOTION</div>
+              ${renderResponse(state.explain.vertical)}
+            </div>
+            <div>
+              <div class="text-xs font-bold tracking-widest ink-soft mb-1">MY BIG IDEA</div>
+              ${renderResponse(state.explain.bigIdea)}
+            </div>
+          </div>
+        </div>
+
+        <!-- MY PREDICTIONS -->
+        <div class="card p-6 mb-5">
+          <h2 class="text-lg font-extrabold mb-3">My predictions</h2>
+          ${renderPredictionsTable()}
+          <div>
+            <div class="text-xs font-bold tracking-widest ink-soft mb-1">WHAT THIS TAUGHT ME</div>
+            ${renderResponse(state.explain.predictions)}
+          </div>
+        </div>
+
+        <!-- SYNTHESIS QUESTIONS -->
+        <div class="mb-5">
+          <h2 class="text-lg font-extrabold mb-1 px-1">Synthesis questions</h2>
+          <p class="ink-soft text-sm mb-4 px-1">Answer in your own words. Blank questions will print as lined writing areas.</p>
+          <div class="space-y-4">${questionCards}</div>
+        </div>
+
+        <!-- Footer (screen only) -->
+        <div class="no-print flex justify-between items-center mt-6 pt-6 border-t border-[rgba(26,36,51,.1)]">
+          <button id="backFromExitBtn" class="btn btn-ghost">← Back to reveal</button>
+          <button id="printBtn2" class="btn btn-primary">Print / Save as PDF</button>
+        </div>
+
+        <!-- Print-only footer line -->
+        <div class="print-only mt-8 pt-4 border-t border-black text-xs">
+          Generated by the Motion Decomposer · Advanced Physics XI · ${today}
+        </div>
+      </section>
+    `;
+    wireExit();
+  }
+
+  function wireExit(){
+    // Cancel any leftover overlay loop
+    if (rafId){ cancelAnimationFrame(rafId); rafId = null; }
+
+    // Auto-save synthesis question responses
+    document.querySelectorAll('textarea[data-exit-id]').forEach(ta => {
+      ta.addEventListener('input', () => { state.exit[ta.dataset.exitId] = ta.value; });
+    });
+
+    // Print buttons
+    const print = () => window.print();
+    document.getElementById('printBtn')?.addEventListener('click', print);
+    document.getElementById('printBtn2')?.addEventListener('click', print);
+
+    // Back nav
+    document.getElementById('backFromExitBtn')?.addEventListener('click', () => setPhase(4));
+  }
+
+  // ---- STUB phases ----
+  function renderStub(key){
+    const labels = {
+      predict: ['Phase 2', 'Predict where the ball will be', 'Click-to-place predictions and reveal animations land here next.'],
+      explain: ['Phase 3', 'Explain what you saw',           'Short text-box prompts will appear here at scripted moments.'],
+      reveal:  ['Phase 4', 'Stroboscopic reveal',            'The full parabolic arc with stroboscopic dots will be revealed dramatically.'],
+      exit:    ['Phase 5', 'Exit Ticket',                    'Auto-populated summary + six synthesis questions + Print / Save as PDF.'],
+    };
+    const [tag, h, body] = labels[key];
+    main.innerHTML = `
+      <section class="card p-10 max-w-3xl mx-auto text-center">
+        <div class="text-xs font-bold tracking-widest ink-soft mb-2">${tag}</div>
+        <h2 class="text-3xl font-extrabold mb-3">${h}</h2>
+        <p class="ink-soft mb-6">${body}</p>
+        <div class="flex justify-center gap-3">
+          <button class="btn btn-ghost" id="backBtn">← Back</button>
+          <button class="btn btn-primary" id="nextBtn">${state.phase < 5 ? 'Continue →' : 'Finish'}</button>
+        </div>
+      </section>
+    `;
+    document.getElementById('backBtn').addEventListener('click', () => setPhase(Math.max(0, state.phase - 1)));
+    document.getElementById('nextBtn').addEventListener('click', () => {
+      if (state.phase < 5) setPhase(state.phase + 1);
+      else setPhase(1); // restart loop for now
+    });
+  }
+
+  // -------- MUTE --------
+  function setMute(m){
+    state.muted = m;
+    const btn = document.getElementById('muteBtn');
+    const ico = document.getElementById('muteIcon');
+    btn.setAttribute('aria-pressed', m ? 'true' : 'false');
+    btn.setAttribute('aria-label', m ? 'Unmute sound' : 'Mute sound');
+    ico.textContent = m ? '🔇' : '🔊';
+    applyMuteToVideo();
+  }
+  document.getElementById('muteBtn').addEventListener('click', () => setMute(!state.muted));
+
+  // -------- TEACHER BADGE --------
+  if (state.teacher) document.getElementById('teacherBadge').classList.remove('hidden');
+
+  // -------- KEYBOARD SHORTCUTS --------
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (state.phase !== 1) return; // only during observe for now
+    const v = document.getElementById('video');
+    if (!v) return;
+
+    if (e.code === 'Space'){
+      e.preventDefault();
+      if (v.paused) v.play(); else v.pause();
+    }
+    else if (e.code === 'ArrowLeft'){  e.preventDefault(); stepFrames(-1); }
+    else if (e.code === 'ArrowRight'){ e.preventDefault(); stepFrames(+1); }
+    else if (e.key === '1'){ e.preventDefault(); setToggle('xGhost', !state.toggles.xGhost); }
+    else if (e.key === '2'){ e.preventDefault(); setToggle('yGhost', !state.toggles.yGhost); }
+    else if (e.key === '3'){ e.preventDefault(); setToggle('trail',  !state.toggles.trail);  }
+    else if (e.key === '4'){ e.preventDefault(); setToggle('grid',   !state.toggles.grid);   }
+  });
+
+  // -------- INIT --------
+  renderProgress();
+  render();
+})();
+</script>
+</body>
+</html>
